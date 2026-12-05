@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jira Organizer Agent · Gemini Agent</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⚡</div>
+        <div>
+          <h1>Jira Organizer Agent</h1>
+          <p class="tagline">Gemini Agent · Organização automática de Épicos, Histórias (Como/Quero/Para) e Backlog</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="conn-badge" class="pill pill-muted">
+          <span class="status-dot"></span>
+          <span id="conn-text">Verificando Jira...</span>
+        </div>
+        <button id="theme-toggle" class="btn btn-ghost" type="button" title="Alternar tema">Tema</button>
+      </div>
+    </header>
+
+    <!-- Control Panel -->
+    <section class="card control-card">
+      <div class="control-row">
+        <div class="field grow">
+          <label for="board-url">Link do Board Jira (Alvo)</label>
+          <input
+            id="board-url"
+            type="url"
+            placeholder="https://giohtech.atlassian.net/jira/software/projects/PDS/boards/2/backlog"
+          />
+        </div>
+
+        <div class="field mode-field">
+          <label>Modo de Execução</label>
+          <div class="segmented" role="radiogroup" aria-label="Modo de execução">
+            <button type="button" class="seg-btn active" data-mode="dry-run">Dry-Run (Prévia)</button>
+            <button type="button" class="seg-btn" data-mode="apply">Aplicar no Jira</button>
+          </div>
+        </div>
+
+        <div class="run-wrap">
+          <button id="run-btn" class="btn btn-primary btn-run" type="button">
+            <span class="run-icon">▶</span>
+            <span id="run-btn-label">Run Agent</span>
+          </button>
+        </div>
+      </div>
+
+      <details class="advanced">
+        <summary>Configurações avançadas (Perfil TWG / Chave Gemini opcional)</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="twg-profile">Perfil TWG CLI</label>
+            <input id="twg-profile" type="text" placeholder="giohtech" />
+          </div>
+          <div class="field">
+            <label for="gemini-key">Gemini API Key (opcional · apenas sessão atual)</label>
+            <input id="gemini-key" type="password" placeholder="Deixe vazio para usar .env ou motor local" />
+          </div>
+        </div>
+      </details>
+
+      <!-- Functional Flow Stepper -->
+      <div class="stepper" aria-label="Etapas do fluxo funcional">
+        <div class="step" data-step="connect">
+          <div class="step-num">1</div>
+          <div class="step-info">
+            <strong>Link → Jira</strong>
+            <span>Conecta e lê o board</span>
+          </div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step" data-step="analyze">
+          <div class="step-num">2</div>
+          <div class="step-info">
+            <strong>Analisa</strong>
+            <span>Diagnostica as 3 normas</span>
+          </div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step" data-step="adjust">
+          <div class="step-num">3</div>
+          <div class="step-info">
+            <strong>Ajusta Normas</strong>
+            <span>Épicos · Histórias · Ranking</span>
+          </div>
+        </div>
+        <div class="step-arrow">→</div>
+        <div class="step" data-step="summary">
+          <div class="step-num">4</div>
+          <div class="step-info">
+            <strong>Retorno Resumo</strong>
+            <span>Feedback executivo</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error Banner -->
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+
+    <!-- Empty State -->
+    <section id="empty-state" class="card empty-state">
+      <div class="empty-icon">🧭</div>
+      <h2>Pronto para organizar seu projeto no Jira</h2>
+      <p>
+        Clique em <strong>▶ Run Agent</strong> acima para varrer o backlog do board configurado, diagnosticar os 3 pilares
+        (<strong>Épicos</strong>, <strong>Histórias em “Como, Quero, Para”</strong> e <strong>Priorização</strong>) e receber o
+        feedback completo em segundos.
+      </p>
+    </section>
+
+    <!-- Results Section -->
+    <main id="results-section" class="results hidden">
+      <!-- Action / Status Banner -->
+      <div id="action-banner" class="banner banner-info">
+        <div id="action-banner-text"></div>
+        <div class="banner-actions">
+          <button id="copy-md-btn" class="btn btn-secondary" type="button">Copiar Resumo (MD)</button>
+          <button id="apply-btn" class="btn btn-success hidden" type="button">✓ Aprovar e Aplicar no Jira</button>
+        </div>
+      </div>
+
+      <!-- KPI Grid -->
+      <section class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Épicos do Projeto</span>
+          <div id="kpi-epics" class="kpi-value">—</div>
+          <span id="kpi-epics-sub" class="kpi-sub">Norma A</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Vínculo com Épicos</span>
+          <div id="kpi-linked" class="kpi-value">—</div>
+          <span id="kpi-linked-sub" class="kpi-sub">Histórias com pai</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Padrão Como/Quero/Para</span>
+          <div id="kpi-std" class="kpi-value">—</div>
+          <span id="kpi-std-sub" class="kpi-sub">Norma B</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Backlog Priorizado</span>
+          <div id="kpi-prio" class="kpi-value">—</div>
+          <span id="kpi-prio-sub" class="kpi-sub">Norma C</span>
+        </article>
+      </section>
+
+      <!-- Tabs -->
+      <section class="card">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="overview" type="button">Backlog & Épicos</button>
+          <button class="tab-btn" data-tab="stories" type="button">Histórias & Ajustes <span id="tab-stories-count" class="count-badge">0</span></button>
+          <button class="tab-btn" data-tab="alerts" type="button">Alertas & Logs <span id="tab-alerts-count" class="count-badge">0</span></button>
+          <div class="engine-chip" id="engine-chip">Motor: —</div>
+        </div>
+
+        <!-- Tab 1: Overview -->
+        <div id="tab-overview" class="tab-panel active">
+          <h3 class="section-title">Ranking do Backlog Priorizado (Norma C)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Posição</th>
+                  <th>Chave</th>
+                  <th>História</th>
+                  <th>Épico</th>
+                  <th>Prioridade</th>
+                  <th>Justificativa</th>
+                </tr>
+              </thead>
+              <tbody id="backlog-tbody"></tbody>
+            </table>
+          </div>
+
+          <h3 class="section-title mt-24">Mapa de Épicos do Projeto (Norma A)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chave</th>
+                  <th>Épico</th>
+                  <th>Status</th>
+                  <th>Histórias</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody id="epics-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: Stories & Diffs -->
+        <div id="tab-stories" class="tab-panel">
+          <div id="stories-list" class="stories-list"></div>
+        </div>
+
+        <!-- Tab 3: Alerts & Logs -->
+        <div id="tab-alerts" class="tab-panel">
+          <h3 class="section-title">Alertas e Pendências para o PO</h3>
+          <div id="alerts-list" class="alerts-list"></div>
+
+          <h3 class="section-title mt-24">Log de Execução do Agente</h3>
+          <ul id="logs-list" class="logs-list"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

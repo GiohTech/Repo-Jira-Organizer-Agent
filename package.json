@@ -1,0 +1,23 @@
+{
+  "name": "jira-organizer-agent",
+  "version": "1.0.0",
+  "description": "Agente visual (Gemini Agent) com botão Run para varrer, diagnosticar e organizar boards do Jira (Épicos, Histórias Como/Quero/Para e Priorização do Backlog).",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "jira",
+    "gemini",
+    "ai-agent",
+    "backlog",
+    "agile",
+    "scrum"
+  ],
+  "license": "MIT"
+}
